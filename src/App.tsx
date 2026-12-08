@@ -13,6 +13,8 @@ export default function App() {
   const [date, setDate] = useState(today)
   const [morning, setMorning] = useState(() => readings.find(r => r.date === today())?.morning?.toString() || '')
   const [evening, setEvening] = useState(() => readings.find(r => r.date === today())?.evening?.toString() || '')
+  const [morningTime, setMorningTime] = useState('')
+  const [eveningTime, setEveningTime] = useState('')
   const [note, setNote] = useState(() => readings.find(r => r.date === today())?.note || '')
   const [message, setMessage] = useState('')
   const [view, setView] = useState<'today' | 'history' | 'stats'>('today')
@@ -28,13 +30,22 @@ export default function App() {
     return () => { active = false }
   }, [session])
 
+  useEffect(() => {
+    const reading = readings.find(item => item.date === date)
+    setMorning(reading?.morning?.toString() || '')
+    setEvening(reading?.evening?.toString() || '')
+    setMorningTime(reading?.morning_time || '')
+    setEveningTime(reading?.evening_time || '')
+    setNote(reading?.note || '')
+  }, [readings, date])
+
   const save = async () => {
     const m = morning.trim() ? Number(morning) : null
     const e = evening.trim() ? Number(evening) : null
     if (m === null && e === null) { setMessage('กรอกค่าอย่างน้อยหนึ่งช่วงก่อนบันทึก'); return }
     if ((m !== null && (m < 1 || m > 999)) || (e !== null && (e < 1 || e > 999))) { setMessage('กรุณากรอกค่าระหว่าง 1 ถึง 999 mg/dL'); return }
     try {
-      await saveReading({ date, morning: m, evening: e, note: note.trim() })
+      await saveReading({ date, morning: m, evening: e, morning_time: morningTime || null, evening_time: eveningTime || null, note: note.trim() })
       setReadings(await fetchReadings())
       setMessage('บันทึกเรียบร้อยแล้ว')
     } catch (error) {
@@ -43,7 +54,7 @@ export default function App() {
   }
 
   const edit = (reading: Reading) => {
-    setDate(reading.date); setMorning(reading.morning?.toString() || ''); setEvening(reading.evening?.toString() || ''); setNote(reading.note); setView('today')
+    setDate(reading.date); setMorning(reading.morning?.toString() || ''); setEvening(reading.evening?.toString() || ''); setMorningTime(reading.morning_time || ''); setEveningTime(reading.evening_time || ''); setNote(reading.note); setView('today')
     setMessage('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -59,7 +70,7 @@ export default function App() {
   }
 
   const exportCsv = () => {
-    const csv = ['วันที่,เช้า,เย็น,หมายเหตุ', ...readings.map(r => [r.date, r.morning ?? '', r.evening ?? '', r.note].map(v => `"${String(v).replaceAll('"', '""')}"`).join(','))].join('\n')
+    const csv = ['วันที่,เวลาเช้า,ค่าน้ำตาลเช้า (mg/dL),เวลาเย็น,ค่าน้ำตาลเย็น (mg/dL),หมายเหตุ', ...readings.map(r => [r.date, r.morning_time || '', r.morning ?? '', r.evening_time || '', r.evening ?? '', r.note].map(v => `"${String(v).replaceAll('"', '""')}"`).join(','))].join('\n')
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
     const link = document.createElement('a'); link.href = url; link.download = 'sugar-log.csv'; link.click(); URL.revokeObjectURL(url)
   }
@@ -88,18 +99,24 @@ export default function App() {
 
       {view === 'today' && <>
         <section className="card form-card">
-          <label>วันที่<input type="date" value={date} max={today()} onChange={e => {
-            const next = e.target.value; setDate(next)
-            const found = readings.find(r => r.date === next)
-            setMorning(found?.morning?.toString() || ''); setEvening(found?.evening?.toString() || ''); setNote(found?.note || '')
-            setMessage('')
-          }} /></label>
-          <div className="reading-grid">
-            <label><span>เช้า</span><div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="120" value={morning} onChange={e => setMorning(e.target.value)} /><small>mg/dL</small></div></label>
-            <label><span>เย็น</span><div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="140" value={evening} onChange={e => setEvening(e.target.value)} /><small>mg/dL</small></div></label>
+          <div className="form-heading">
+            <div><p className="eyebrow">DAILY ENTRY</p><h2>บันทึกประจำวัน</h2></div>
+            <label className="date-field">วันที่<input type="date" value={date} max={today()} onChange={e => { setDate(e.target.value); setMessage('') }} /></label>
           </div>
-          <label>หมายเหตุ<textarea rows={2} placeholder="เช่น อาหารหรือยา" value={note} onChange={e => setNote(e.target.value)} /></label>
-          <button className="primary" onClick={save}>บันทึกข้อมูล</button>
+          <div className="reading-grid">
+            <div className="reading-panel morning-panel">
+              <div className="reading-panel-heading"><span className="period-mark">AM</span><div><h3>ช่วงเช้า</h3><span>หลังตื่นนอน</span></div></div>
+              <label className="time-field">เวลา<input type="time" value={morningTime} onChange={e => setMorningTime(e.target.value)} /></label>
+              <label className="value-field">ค่าน้ำตาล<div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="120" value={morning} onChange={e => setMorning(e.target.value)} /><small>mg/dL</small></div></label>
+            </div>
+            <div className="reading-panel evening-panel">
+              <div className="reading-panel-heading"><span className="period-mark">PM</span><div><h3>ช่วงเย็น</h3><span>ก่อนหรือหลังอาหาร</span></div></div>
+              <label className="time-field">เวลา<input type="time" value={eveningTime} onChange={e => setEveningTime(e.target.value)} /></label>
+              <label className="value-field">ค่าน้ำตาล<div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="140" value={evening} onChange={e => setEvening(e.target.value)} /><small>mg/dL</small></div></label>
+            </div>
+          </div>
+          <label className="note-field">หมายเหตุ<textarea rows={2} placeholder="อาหาร ยา หรือกิจกรรมที่เกี่ยวข้อง" value={note} onChange={e => setNote(e.target.value)} /></label>
+          <button className="primary" onClick={save}><span>บันทึกข้อมูล</span><span aria-hidden="true">→</span></button>
           {message && <p className="form-message" role="status">{message}</p>}
         </section>
 
@@ -109,7 +126,7 @@ export default function App() {
             {readings.length === 0 ? <div className="empty">ยังไม่มีข้อมูล เริ่มบันทึกได้เลย</div> : readings.slice(0, 4).map(r => (
               <article className="record" key={r.id} onClick={() => edit(r)}>
                 <div className="date-badge"><strong>{new Date(`${r.date}T12:00:00`).getDate()}</strong><span>{new Intl.DateTimeFormat('th-TH', { month: 'short' }).format(new Date(`${r.date}T12:00:00`))}</span></div>
-                <div className="record-values"><div><span>เช้า</span><strong>{r.morning ?? '—'}</strong></div><div><span>เย็น</span><strong>{r.evening ?? '—'}</strong></div></div>
+                <ReadingValues reading={r} />
                 {r.note && <p className="note">{r.note}</p>}
               </article>
             ))}
@@ -121,7 +138,7 @@ export default function App() {
         <div className="section-heading"><h2>ประวัติทั้งหมด</h2><span>{readings.length} รายการ</span></div>
         <div className="record-list">
           {readings.map(r => <article className="record history-record" key={r.id}>
-            <button className="record-main" onClick={() => edit(r)}><div className="date-badge"><strong>{new Date(`${r.date}T12:00:00`).getDate()}</strong><span>{displayDate(r.date).replace(/\d/g, '')}</span></div><div className="record-values"><div><span>เช้า</span><strong>{r.morning ?? '—'}</strong></div><div><span>เย็น</span><strong>{r.evening ?? '—'}</strong></div></div></button>
+            <button className="record-main" onClick={() => edit(r)}><div className="date-badge"><strong>{new Date(`${r.date}T12:00:00`).getDate()}</strong><span>{displayDate(r.date).replace(/\d/g, '')}</span></div><ReadingValues reading={r} /></button>
             <button className="delete" onClick={() => remove(r.date)} aria-label="ลบ">×</button>
             {r.note && <p className="note full-note">{r.note}</p>}
           </article>)}
@@ -167,6 +184,10 @@ function AuthPanel({ onAuthenticated }: { onAuthenticated: (session: AuthSession
   }
 
   return <main className="app auth-screen"><header><div><p className="eyebrow">บัญชีส่วนตัว</p><h1>บันทึกน้ำตาล</h1></div></header><section className="card auth-card"><label>อีเมล<input type="email" autoComplete="username" value={email} onChange={event => setEmail(event.target.value)} placeholder="name@example.com" /></label><label>รหัสผ่าน<input type="password" autoComplete="current-password" minLength={6} value={password} onChange={event => setPassword(event.target.value)} placeholder="รหัสผ่าน" /></label><button className="primary" disabled={busy || !email || password.length < 6} onClick={submit}>{busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}</button>{message && <p className="form-message" role="status">{message}</p>}</section><p className="privacy-note">เข้าสู่ระบบด้วยบัญชีเจ้าของที่สร้างไว้ใน Supabase</p></main>
+}
+
+function ReadingValues({ reading }: { reading: Reading }) {
+  return <div className="record-values"><div><span>เช้า</span><strong>{reading.morning ?? '—'}</strong>{reading.morning_time && <small>{reading.morning_time}</small>}</div><div><span>เย็น</span><strong>{reading.evening ?? '—'}</strong>{reading.evening_time && <small>{reading.evening_time}</small>}</div></div>
 }
 
 function Chart({ data }: { data: Reading[] }) {

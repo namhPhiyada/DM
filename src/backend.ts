@@ -3,6 +3,8 @@ export type Reading = {
   date: string
   morning: number | null
   evening: number | null
+  morning_time: string | null
+  evening_time: string | null
   note: string
 }
 
@@ -75,7 +77,7 @@ async function validSession(): Promise<AuthSession> {
 
 export async function fetchReadings(): Promise<Reading[]> {
   const session = await validSession()
-  return request<Reading[]>('/rest/v1/sugar_readings?select=id,date,morning,evening,note&order=date.desc', {}, session.access_token)
+  return request<Reading[]>('/rest/v1/sugar_readings?select=id,date,morning,evening,morning_time,evening_time,note&order=date.desc', {}, session.access_token)
 }
 
 export async function saveReading(reading: Omit<Reading, 'id'>): Promise<void> {

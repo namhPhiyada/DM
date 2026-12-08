@@ -4,6 +4,8 @@ create table if not exists public.sugar_readings (
   date date not null,
   morning numeric(5, 1) check (morning is null or (morning >= 1 and morning <= 999)),
   evening numeric(5, 1) check (evening is null or (evening >= 1 and evening <= 999)),
+  morning_time time,
+  evening_time time,
   note text not null default '',
   created_at timestamptz not null default now(),
   unique (user_id, date),

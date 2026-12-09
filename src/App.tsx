@@ -3,7 +3,8 @@ import { AuthSession, backendConfigured, deleteReading, fetchReadings, getStored
 const today = () => new Date().toISOString().slice(0, 10)
 
 function displayDate(date: string) {
-  return new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }).format(new Date(`${date}T12:00:00`))
+  const [year, month, day] = date.split('-')
+  return `${day}/${month}/${year}`
 }
 
 export default function App() {
@@ -18,6 +19,8 @@ export default function App() {
   const [note, setNote] = useState(() => readings.find(r => r.date === today())?.note || '')
   const [message, setMessage] = useState('')
   const [savingPeriod, setSavingPeriod] = useState<'morning' | 'evening' | null>(null)
+  const [historyFrom, setHistoryFrom] = useState('')
+  const [historyTo, setHistoryTo] = useState('')
   const [view, setView] = useState<'today' | 'history' | 'stats'>('today')
 
   useEffect(() => {
@@ -98,6 +101,9 @@ export default function App() {
   }, [readings])
 
   const chartData = readings.slice(0, 14).reverse()
+  const filteredReadings = useMemo(() => readings.filter(reading =>
+    (!historyFrom || reading.date >= historyFrom) && (!historyTo || reading.date <= historyTo),
+  ), [readings, historyFrom, historyTo])
 
   if (!backendConfigured) return <BackendSetup />
   if (!session) return <AuthPanel onAuthenticated={setSession} />
@@ -149,7 +155,7 @@ export default function App() {
           <div className="record-list">
             {readings.length === 0 ? <div className="empty">ยังไม่มีข้อมูล เริ่มบันทึกได้เลย</div> : readings.slice(0, 4).map(r => (
               <article className="record" key={r.id} onClick={() => edit(r)}>
-                <div className="date-badge"><strong>{new Date(`${r.date}T12:00:00`).getDate()}</strong><span>{new Intl.DateTimeFormat('th-TH', { month: 'short' }).format(new Date(`${r.date}T12:00:00`))}</span></div>
+                <time className="date-badge" dateTime={r.date}><strong>{displayDate(r.date)}</strong></time>
                 <ReadingValues reading={r} />
                 {r.note && <p className="note">{r.note}</p>}
               </article>
@@ -159,14 +165,20 @@ export default function App() {
       </>}
 
       {view === 'history' && <section>
-        <div className="section-heading"><h2>ประวัติทั้งหมด</h2><span>{readings.length} รายการ</span></div>
+        <div className="section-heading"><h2>ประวัติทั้งหมด</h2><span>{filteredReadings.length}{historyFrom || historyTo ? ` / ${readings.length}` : ''} รายการ</span></div>
+        <div className="history-filters">
+          <label>ตั้งแต่วันที่<input type="date" value={historyFrom} max={historyTo || today()} onChange={event => setHistoryFrom(event.target.value)} /></label>
+          <label>ถึงวันที่<input type="date" value={historyTo} min={historyFrom || undefined} max={today()} onChange={event => setHistoryTo(event.target.value)} /></label>
+          {(historyFrom || historyTo) && <button className="clear-filters" onClick={() => { setHistoryFrom(''); setHistoryTo('') }}>ล้างตัวกรอง</button>}
+        </div>
         <div className="record-list">
-          {readings.map(r => <article className="record history-record" key={r.id}>
-            <button className="record-main" onClick={() => edit(r)}><div className="date-badge"><strong>{new Date(`${r.date}T12:00:00`).getDate()}</strong><span>{displayDate(r.date).replace(/\d/g, '')}</span></div><ReadingValues reading={r} /></button>
+          {filteredReadings.map(r => <article className="record history-record" key={r.id}>
+            <button className="record-main" onClick={() => edit(r)}><time className="date-badge" dateTime={r.date}><strong>{displayDate(r.date)}</strong></time><ReadingValues reading={r} /></button>
             <button className="delete" onClick={() => remove(r.date)} aria-label="ลบ">×</button>
             {r.note && <p className="note full-note">{r.note}</p>}
           </article>)}
           {readings.length === 0 && <div className="empty">ไม่มีประวัติข้อมูล</div>}
+          {readings.length > 0 && filteredReadings.length === 0 && <div className="empty">ไม่พบรายการในช่วงวันที่เลือก</div>}
         </div>
       </section>}
 

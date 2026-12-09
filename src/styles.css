@@ -193,26 +193,21 @@ label > input {
 }
 
 .date-badge {
-  width: 54px;
-  height: 62px;
-  border-radius: 14px;
-  background: #edf1ff;
+  width: 94px;
+  min-width: 94px;
+  height: 40px;
+  border-radius: 8px;
+  background: #e8f2ed;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
 }
 
 .date-badge strong {
   font-family: 'Outfit';
-  font-size: 22px;
+  font-size: 12px;
   line-height: 1;
-}
-
-.date-badge span {
-  font-size: 10px;
-  color: #7280a2;
-  margin-top: 5px;
+  white-space: nowrap;
 }
 
 .record-values {
@@ -628,6 +623,46 @@ label > input {
   font-size: 11px;
 }
 
+.history-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid #e2ebe5;
+  border-radius: 10px;
+  background: #f7faf7;
+}
+
+.history-filters label {
+  min-width: 0;
+}
+
+.history-filters input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.clear-filters {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cad9d0;
+  border-radius: 8px;
+  background: transparent;
+  color: #386b59;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @media (max-width: 560px) {
   .app {
     padding: 20px 14px calc(96px + env(safe-area-inset-bottom));
@@ -649,6 +684,16 @@ label > input {
 
   .reading-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .history-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .clear-filters {
+    grid-column: 1 / -1;
   }
 }
 

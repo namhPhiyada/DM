@@ -563,6 +563,27 @@ label > input {
   margin-top: 6px;
 }
 
+.save-period {
+  grid-column: 1 / -1;
+  min-height: 42px;
+  border: 0;
+  border-radius: 8px;
+  background: #177d67;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.evening-panel .save-period {
+  background: #9c5d24;
+}
+
+.save-period:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .input-wrap input {
   display: block;
   min-width: 0;

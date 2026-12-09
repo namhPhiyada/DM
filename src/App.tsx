@@ -17,6 +17,7 @@ export default function App() {
   const [eveningTime, setEveningTime] = useState('')
   const [note, setNote] = useState(() => readings.find(r => r.date === today())?.note || '')
   const [message, setMessage] = useState('')
+  const [savingPeriod, setSavingPeriod] = useState<'morning' | 'evening' | null>(null)
   const [view, setView] = useState<'today' | 'history' | 'stats'>('today')
 
   useEffect(() => {
@@ -24,32 +25,44 @@ export default function App() {
     let active = true
     setLoading(true)
     fetchReadings()
-      .then(items => { if (active) setReadings(items) })
+      .then(items => {
+        if (!active) return
+        setReadings(items)
+        const reading = items.find(item => item.date === date)
+        setMorning(reading?.morning?.toString() || '')
+        setEvening(reading?.evening?.toString() || '')
+        setMorningTime(reading?.morning_time || '')
+        setEveningTime(reading?.evening_time || '')
+        setNote(reading?.note || '')
+      })
       .catch(error => { if (active) setMessage(error instanceof Error ? error.message : 'โหลดข้อมูลไม่สำเร็จ') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [session])
 
-  useEffect(() => {
-    const reading = readings.find(item => item.date === date)
-    setMorning(reading?.morning?.toString() || '')
-    setEvening(reading?.evening?.toString() || '')
-    setMorningTime(reading?.morning_time || '')
-    setEveningTime(reading?.evening_time || '')
-    setNote(reading?.note || '')
-  }, [readings, date])
-
-  const save = async () => {
-    const m = morning.trim() ? Number(morning) : null
-    const e = evening.trim() ? Number(evening) : null
-    if (m === null && e === null) { setMessage('กรอกค่าอย่างน้อยหนึ่งช่วงก่อนบันทึก'); return }
-    if ((m !== null && (m < 1 || m > 999)) || (e !== null && (e < 1 || e > 999))) { setMessage('กรุณากรอกค่าระหว่าง 1 ถึง 999 mg/dL'); return }
+  const savePeriod = async (period: 'morning' | 'evening') => {
+    const rawValue = period === 'morning' ? morning : evening
+    const value = rawValue.trim() ? Number(rawValue) : null
+    const periodLabel = period === 'morning' ? 'ช่วงเช้า' : 'ช่วงเย็น'
+    if (value === null) { setMessage(`กรอกค่าน้ำตาล${periodLabel}ก่อนบันทึก`); return }
+    if (value < 1 || value > 999) { setMessage('กรุณากรอกค่าระหว่าง 1 ถึง 999 mg/dL'); return }
+    const existing = readings.find(reading => reading.date === date)
+    setSavingPeriod(period)
     try {
-      await saveReading({ date, morning: m, evening: e, morning_time: morningTime || null, evening_time: eveningTime || null, note: note.trim() })
+      await saveReading({
+        date,
+        morning: period === 'morning' ? value : existing?.morning ?? null,
+        evening: period === 'evening' ? value : existing?.evening ?? null,
+        morning_time: period === 'morning' ? morningTime || null : existing?.morning_time || null,
+        evening_time: period === 'evening' ? eveningTime || null : existing?.evening_time || null,
+        note: note.trim(),
+      })
       setReadings(await fetchReadings())
-      setMessage('บันทึกเรียบร้อยแล้ว')
+      setMessage(`บันทึก${periodLabel}เรียบร้อยแล้ว`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'บันทึกไม่สำเร็จ')
+    } finally {
+      setSavingPeriod(null)
     }
   }
 
@@ -101,22 +114,33 @@ export default function App() {
         <section className="card form-card">
           <div className="form-heading">
             <div><p className="eyebrow">DAILY ENTRY</p><h2>บันทึกประจำวัน</h2></div>
-            <label className="date-field">วันที่<input type="date" value={date} max={today()} onChange={e => { setDate(e.target.value); setMessage('') }} /></label>
+            <label className="date-field">วันที่<input type="date" value={date} max={today()} onChange={e => {
+              const nextDate = e.target.value
+              const reading = readings.find(item => item.date === nextDate)
+              setDate(nextDate)
+              setMorning(reading?.morning?.toString() || '')
+              setEvening(reading?.evening?.toString() || '')
+              setMorningTime(reading?.morning_time || '')
+              setEveningTime(reading?.evening_time || '')
+              setNote(reading?.note || '')
+              setMessage('')
+            }} /></label>
           </div>
           <div className="reading-grid">
             <div className="reading-panel morning-panel">
               <div className="reading-panel-heading"><span className="period-mark">AM</span><div><h3>ช่วงเช้า</h3><span>หลังตื่นนอน</span></div></div>
               <label className="time-field">เวลา<input type="time" value={morningTime} onChange={e => setMorningTime(e.target.value)} /></label>
               <label className="value-field">ค่าน้ำตาล<div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="120" value={morning} onChange={e => setMorning(e.target.value)} /><small>mg/dL</small></div></label>
+              <button className="save-period" disabled={savingPeriod !== null} onClick={() => savePeriod('morning')}>{savingPeriod === 'morning' ? 'กำลังบันทึก...' : 'บันทึกช่วงเช้า'}</button>
             </div>
             <div className="reading-panel evening-panel">
               <div className="reading-panel-heading"><span className="period-mark">PM</span><div><h3>ช่วงเย็น</h3><span>ก่อนหรือหลังอาหาร</span></div></div>
               <label className="time-field">เวลา<input type="time" value={eveningTime} onChange={e => setEveningTime(e.target.value)} /></label>
               <label className="value-field">ค่าน้ำตาล<div className="input-wrap"><input inputMode="decimal" type="number" min="1" max="999" placeholder="140" value={evening} onChange={e => setEvening(e.target.value)} /><small>mg/dL</small></div></label>
+              <button className="save-period" disabled={savingPeriod !== null} onClick={() => savePeriod('evening')}>{savingPeriod === 'evening' ? 'กำลังบันทึก...' : 'บันทึกช่วงเย็น'}</button>
             </div>
           </div>
           <label className="note-field">หมายเหตุ<textarea rows={2} placeholder="อาหาร ยา หรือกิจกรรมที่เกี่ยวข้อง" value={note} onChange={e => setNote(e.target.value)} /></label>
-          <button className="primary" onClick={save}><span>บันทึกข้อมูล</span><span aria-hidden="true">→</span></button>
           {message && <p className="form-message" role="status">{message}</p>}
         </section>
 
